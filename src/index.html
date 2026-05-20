@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RF Test Generator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --green: #10b981;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --border: #1e293b;
+    --danger: #ef4444;
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,212,255,0.015) 2px, rgba(0,212,255,0.015) 4px);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo-mark {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  .logo-text {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  .badge {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 3px 10px;
+    border-radius: 20px;
+    opacity: 0.7;
+  }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    max-height: calc(100vh - 73px);
+  }
+
+  .panel {
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+  }
+
+  .panel-left { border-right: 1px solid var(--border); }
+
+  .panel-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .panel-label.right::before { background: var(--green); }
+
+  .description-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  textarea {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 18px 20px;
+    resize: none;
+    transition: border-color 0.2s;
+    min-height: 180px;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .example-chip {
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .example-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.06);
+  }
+
+  .options-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .select-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .select-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 9px 12px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  select:focus { outline: none; border-color: var(--accent); }
+
+  .generate-btn {
+    background: linear-gradient(135deg, var(--accent), #0099cc);
+    border: none;
+    border-radius: 10px;
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px 28px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    align-self: flex-end;
+    letter-spacing: 0.3px;
+  }
+
+  .generate-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,212,255,0.3); }
+  .generate-btn:active { transform: translateY(0); }
+  .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .output-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .code-wrapper {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .code-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-r { background: #ff5f57; }
+  .dot-y { background: #febc2e; }
+  .dot-g { background: #28c840; }
+
+  .code-filename {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .copy-btn {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 4px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .copy-btn:hover { border-color: var(--green); color: var(--green); }
+
+  .code-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+  }
+
+  .code-scroll::-webkit-scrollbar { width: 4px; }
+  .code-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  pre {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* syntax colors */
+  .kw-section { color: #f97316; font-weight: 600; }
+  .kw-keyword { color: var(--accent); }
+  .kw-variable { color: #a78bfa; }
+  .kw-string { color: var(--green); }
+  .kw-comment { color: var(--muted); font-style: italic; }
+  .kw-setting { color: #f59e0b; }
+
+  .placeholder-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--muted);
+    padding: 40px;
+    text-align: center;
+  }
+
+  .placeholder-icon {
+    font-size: 40px;
+    opacity: 0.3;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .placeholder-text { font-size: 14px; line-height: 1.6; }
+
+  .loading-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .error-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--danger);
+    padding: 40px;
+    text-align: center;
+    font-size: 14px;
+  }
+
+  .api-key-section {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .api-key-section input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    outline: none;
+  }
+
+  .api-key-section input::placeholder { color: var(--muted); }
+
+  .api-key-label {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .stats-row {
+    display: flex;
+    gap: 16px;
+  }
+
+  .stat {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .stat-val { color: var(--accent); font-weight: 600; }
+
+  @media (max-width: 768px) {
+    main { grid-template-columns: 1fr; max-height: none; }
+    .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">RF</div>
+  <div class="logo-text">Test<span>Gen</span></div>
+  <div class="badge">Powered by Claude</div>
+</header>
+
+<main>
+  <!-- LEFT: Input -->
+  <div class="panel panel-left">
+    <div class="panel-label">Describe your test</div>
+
+    <div class="api-key-section">
+      <span class="api-key-label">API Key</span>
+      <input type="password" id="apiKey" placeholder="sk-ant-api03-..." />
+    </div>
+
+    <div class="description-area">
+      <textarea id="description" placeholder="Describe what you want to test in plain English...
+
+Example: Open Google, search for Robot Framework, click the first result, and verify the page title contains 'Robot Framework'"></textarea>
+
+      <div class="examples">
+        <div class="example-chip" onclick="useExample(this)">Open Google and search</div>
+        <div class="example-chip" onclick="useExample(this)">Login to a website</div>
+        <div class="example-chip" onclick="useExample(this)">Fill and submit a form</div>
+        <div class="example-chip" onclick="useExample(this)">Open ChatGPT and type a message</div>
+        <div class="example-chip" onclick="useExample(this)">Verify page title and URL</div>
+      </div>
+    </div>
+
+    <div class="options-row">
+      <div class="select-wrap">
+        <span class="select-label">Browser</span>
+        <select id="browser">
+          <option value="chrome">Chrome</option>
+          <option value="firefox">Firefox</option>
+          <option value="edge">Edge</option>
+        </select>
+      </div>
+      <div class="select-wrap">
+        <span class="select-label">Wait strategy</span>
+        <select id="waitStrategy">
+          <option value="explicit">Explicit waits</option>
+          <option value="implicit">Implicit waits</option>
+          <option value="sleep">Sleep (basic)</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="generate-btn" onclick="generate()" id="genBtn">
+      Generate Test Case →
+    </button>
+  </div>
+
+  <!-- RIGHT: Output -->
+  <div class="panel">
+    <div class="panel-label right">Generated Robot Framework code</div>
+
+    <div id="outputArea" class="output-area">
+      <div class="placeholder-state">
+        <div class="placeholder-icon">{ }</div>
+        <div class="placeholder-text">Your Robot Framework test case will appear here.<br>Describe a test scenario and click Generate.</div>
+      </div>
+    </div>
+
+    <div class="stats-row" id="statsRow" style="display:none">
+      <div class="stat">Keywords: <span class="stat-val" id="statKw">0</span></div>
+      <div class="stat">Lines: <span class="stat-val" id="statLines">0</span></div>
+      <div class="stat">Model: <span class="stat-val">claude-sonnet-4-20250514</span></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const EXAMPLES = {
+  'Open Google and search': 'Open a Chrome browser, go to Google, search for "Robot Framework tutorial", wait for results to load, then close the browser.',
+  'Login to a website': 'Open the browser, go to https://the-internet.herokuapp.com/login, enter username "tomsmith" and password "SuperSecretPassword!", click the login button, verify the page shows a success message, then logout and close the browser.',
+  'Fill and submit a form': 'Open the browser, navigate to https://demoqa.com/text-box, fill in the Full Name field with "Test User", the Email field with "test@example.com", the Current Address with "123 Test Street", click Submit, verify the output section appears, then close the browser.',
+  'Open ChatGPT and type a message': 'Open Chrome, go to https://chatgpt.com, wait for the page to load, type "What is automation testing?" into the chat input, press Enter, wait for a response to appear, then close the browser.',
+  'Verify page title and URL': 'Open Chrome, navigate to https://www.google.com, verify the page title contains "Google", verify the current URL contains "google.com", then close the browser.'
+};
+
+function useExample(el) {
+  const key = el.textContent.trim();
+  if (EXAMPLES[key]) {
+    document.getElementById('description').value = EXAMPLES[key];
+    document.getElementById('description').focus();
+  }
+}
+
+function syntaxHighlight(code) {
+  return code
+    .split('\n')
+    .map(line => {
+      if (line.startsWith('***')) return `<span class="kw-section">${escHtml(line)}</span>`;
+      if (line.match(/^#/)) return `<span class="kw-comment">${escHtml(line)}</span>`;
+      if (line.match(/^\$\{|^@\{|^&\{/)) return `<span class="kw-variable">${escHtml(line)}</span>`;
+      if (line.match(/^    [A-Z]/)) {
+        return line.replace(/(\$\{[^}]+\})/g, '<span class="kw-variable">$1</span>')
+                   .replace(/^(    )([A-Za-z].*?)(?=    |$)/, (_, indent, kw) => {
+                     return indent + `<span class="kw-keyword">${escHtml(kw)}</span>`;
+                   });
+      }
+      if (line.match(/^[A-Z][a-zA-Z ]+$/) && !line.startsWith('    ')) {
+        return `<span class="kw-setting">${escHtml(line)}</span>`;
+      }
+      return escHtml(line);
+    })
+    .join('\n');
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function generate() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const description = document.getElementById('description').value.trim();
+  const browser = document.getElementById('browser').value;
+  const waitStrategy = document.getElementById('waitStrategy').value;
+
+  if (!apiKey) { alert('Please enter your Anthropic API key.'); return; }
+  if (!description) { alert('Please describe what you want to test.'); return; }
+
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true;
+  btn.textContent = 'Generating...';
+
+  document.getElementById('statsRow').style.display = 'none';
+  document.getElementById('outputArea').innerHTML = `
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <div class="loading-text">Claude is writing your test case...</div>
+    </div>`;
+
+  const waitNote = {
+    explicit: 'Use Wait Until Element Is Visible and Wait Until Page Contains for all waits. Never use Sleep.',
+    implicit: 'Set an implicit wait of 10 seconds using Set Selenium Implicit Wait at the start.',
+    sleep: 'Use Sleep keyword for waits (e.g. Sleep 2s), keeping it simple.'
+  }[waitStrategy];
+
+  const systemPrompt = `You are an expert Robot Framework automation test engineer. 
+Generate clean, production-ready Robot Framework test cases using SeleniumLibrary.
+
+Rules:
+- Always include *** Settings ***, *** Variables ***, and *** Test Cases *** sections
+- Use ${browser} as the browser
+- ${waitNote}
+- Use descriptive keyword names
+- Store URLs, credentials, and config in *** Variables ***
+- Add a *** Keywords *** section for any reusable steps
+- Use 4-space indentation consistently
+- Add brief inline comments (# comment) for non-obvious steps
+- Always end with Close Browser or Close All Browsers
+- Output ONLY the Robot Framework code, no explanation, no markdown fences`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: description }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || `API error ${response.status}`);
+    }
+
+    const data = await response.json();
+    const code = data.content[0]?.text?.trim() || '';
+
+    const lines = code.split('\n').length;
+    const keywords = (code.match(/^    [A-Z][a-zA-Z ]+/gm) || []).length;
+
+    document.getElementById('outputArea').innerHTML = `
+      <div class="code-wrapper">
+        <div class="code-toolbar">
+          <div class="dot dot-r"></div>
+          <div class="dot dot-y"></div>
+          <div class="dot dot-g"></div>
+          <span class="code-filename">test_generated.robot</span>
+          <button class="copy-btn" onclick="copyCode()">Copy</button>
+        </div>
+        <div class="code-scroll">
+          <pre id="codeBlock">${syntaxHighlight(code)}</pre>
+        </div>
+      </div>`;
+
+    document.getElementById('statKw').textContent = keywords;
+    document.getElementById('statLines').textContent = lines;
+    document.getElementById('statsRow').style.display = 'flex';
+    window._generatedCode = code;
+
+  } catch (err) {
+    document.getElementById('outputArea').innerHTML = `
+      <div class="error-state">
+        <div style="font-size:24px">⚠</div>
+        <div><strong>Error:</strong> ${escHtml(err.message)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">Check your API key and try again.</div>
+      </div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Generate Test Case →';
+  }
+}
+
+function copyCode() {
+  if (!window._generatedCode) return;
+  navigator.clipboard.writeText(window._generatedCode).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    btn.style.color = 'var(--green)';
+    btn.style.borderColor = 'var(--green)';
+    setTimeout(() => {
+      btn.textContent = 'Copy';
+      btn.style.color = '';
+      btn.style.borderColor = '';
+    }, 2000);
+  });
+}
+
+document.getElementById('description').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate();
+});
+</script>
+</body>
+</html>
